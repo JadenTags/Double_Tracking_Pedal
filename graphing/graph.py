@@ -8,10 +8,10 @@ def graph(filename):
         x = [float(x) for x in data[0::2]]
         y = [float(y) for y in data[1::2]]
 
-        plt.plot(x, y, 'ro')
+        plt.plot(x, y)
         plt.xlabel("Frequency")
         plt.ylabel("Magnitude")
-        plt.xlim(0, 20000)  
+        plt.xlim(0, 2500)  
         plt.show()
 
         f.close()

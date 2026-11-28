@@ -4,15 +4,10 @@
 #include <complex.h>
 #include "miniaudio.h"
 
-double complex* to_complex(ma_uint16* signal, int length);
+double* extract_frequencies(double complex* signal, int sample_rate, int samples);
 
 void timed_fft(double complex* signal, int sample_rate, int samples, int epochs);
 
 void graph_fft(double complex* signal, int sample_rate, int samples, char* filename);
-
-struct wave {
-    double amplitude;
-    double frequency;
-};
 
 #endif

@@ -96948,5 +96948,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+#include <complex.h>
 
-ma_int16* read_audio(char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_read);
+ma_float* read_audio(char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_read);
+
+int write_audio(double complex* signal, char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_written) ;
