@@ -2,6 +2,7 @@
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
+#include <complex.h>
 
 // void get_devices() {
 //     ma_context context;
@@ -24,20 +25,63 @@
 //     }
 // }
 
-ma_int16* read_audio(char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_read) {
+double complex* to_complex(ma_float* signal, int length, int new_length) {
+    double complex* new_signal = malloc(sizeof(double complex) * new_length);
+
+    for (int i = 0; i < new_length; i++) {
+        if (i < length)
+            new_signal[i] = (double complex) signal[i];
+        else
+            new_signal[i] = 0;
+    }
+
+    return new_signal;
+}
+
+ma_float* to_ma_float(double complex* signal, int length, int new_length) {
+    ma_float* new_signal = malloc(sizeof(ma_float) * new_length);
+
+    for (int i = 0; i < new_length; i++) {
+        if (i < length)
+            new_signal[i] = (ma_float) signal[i];
+        else
+            new_signal[i] = 0;
+    }
+
+    return new_signal;
+}
+
+ma_float* read_audio(char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_read) {
     ma_decoder decoder;
-    ma_decoder_config config = ma_decoder_config_init(ma_format_s16, channels, sample_rate);
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, channels, sample_rate);
 
     if (ma_decoder_init_file(filename, &config, &decoder) != MA_SUCCESS) {
         printf("Accessing file failed.\n");
         return NULL;
     }
 
-    ma_int16* frames = malloc(samples * channels * sizeof *frames);
+    ma_float* frames = malloc(samples * channels * sizeof *frames);
     ma_decoder_read_pcm_frames(&decoder, frames, samples, frames_read);
     ma_decoder_uninit(&decoder);
 
-    return frames;
+    return to_complex(frames, samples, samples);
+}
+
+int write_audio(double complex* signal, char* filename, ma_uint32 sample_rate, ma_uint32 channels, ma_uint64 samples, ma_uint64* frames_written) {
+    ma_encoder encoder;
+    ma_encoder_config config = ma_encoder_config_init(ma_encoding_format_wav, ma_format_f32, channels, sample_rate);
+
+    if (ma_encoder_init_file(filename, &config, &encoder) != MA_SUCCESS) {
+        printf("Accessing file failed.\n");
+        return -1;
+    }
+
+    if (ma_encoder_write_pcm_frames(&encoder, to_ma_float(signal, samples, samples), samples, frames_written) != MA_SUCCESS) {
+        printf("Writing to file failed.\n");
+        return -1;
+    }
+
+    ma_encoder_uninit(&encoder);
 }
 
 // void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
