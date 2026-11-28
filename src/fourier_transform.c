@@ -39,49 +39,6 @@ double complex* gen_w(int samples) {
     return w;
 }
 
-double complex* gen_test_wave(struct wave* waves, int n_waves, int sample_rate, int samples) {
-    double complex* test_wave = malloc(sizeof(double complex) * samples);
-
-    for (int i = 0; i < samples; i++) {
-        double time = i / sample_rate;
-
-        for (int t = 0; t < n_waves; t++)
-            test_wave[i] = (complex double) (waves[t].amplitude * sin(2 * M_PI * waves[t].frequency * time));
-    }
-
-    return test_wave;
-}
-
-double complex* to_complex(ma_uint16* signal, int length) {
-    double complex* new_signal = malloc(sizeof(double complex) * length);
-
-    for (int i = 0; i < length; i++) {
-        new_signal[i] = (double complex) signal[i] / 32768.0;
-    }
-
-    return new_signal;
-}
-
-void r2r(const double complex* in, double complex* out, int N, int s, double complex* w) { //TODO: REMOVE BRUH AFTER DEBUGGING'
-    if (N == 2) {
-        out[0] = in[0] + in[s];
-        out[1] = in[0] - in[s];
-        return;
-    }
-
-    int M = N/2;
-    r2r(in, out, M, s*2, w);
-    r2r(in + s, out + M, M, s*2, w);
-
-    for (int k = 0; k < M; k++) {
-        double complex e = out[k];
-        double complex t = out[k + M] * w[k * s];
-
-        out[k] = e + t;
-        out[k + M] = e - t;
-    }
-}
-
 void arr(const double complex* in, double complex* out, int N, int s, double complex* w, double complex *restrict scratch) {
     if (N == 1) {
         out[0] = in[0];
@@ -229,8 +186,40 @@ void arr(const double complex* in, double complex* out, int N, int s, double com
     }
 }
 
-double* get_frequencies() {
+void fft(double complex* signal, double complex* bins, int sample_rate, int samples) {
+    double complex* w = gen_w(samples);
+    double complex* scratch = malloc(sizeof(double complex) * samples);
 
+    arr(signal, bins, samples, 1, w, scratch);
+
+    free(w);
+    free(scratch);
+}
+
+double* extract_frequencies(double complex* signal, int sample_rate, int samples) {
+    double complex* bins = malloc(sizeof(double complex) * samples);
+    double* frequencies = gen_freqs(sample_rate, samples);
+    fft(signal, bins, sample_rate, samples);
+
+    double* newFreqs = malloc(sizeof(double) * samples);
+    int newFreqsLen = 0;
+    double gap = sample_rate / samples;
+    for (int i = 2; i < samples/10; i++) {
+        double i0 = cabs(bins[i-2]), i1 = cabs(bins[i-1]), i2 = cabs(bins[i]);
+        printf("%f | %f\n", frequencies[i], i2);
+
+        if (i1 > i2 && i1 > i0) {
+            if (i2 > i0) {
+                newFreqs[newFreqsLen++] = frequencies[i-1] + gap * (i1 / (i1 + i2));
+                // printf("Frequency at %f of magnitude %f\n", frequencies[i-1] + gap * (i1 / (i1 + i2)), i1);
+            } else {
+                newFreqs[newFreqsLen++] = frequencies[i-2] + gap * (i0 / (i0 + i1));
+                // printf("Frequency at %f of magnitude %f\n", frequencies[i-2] + gap * (i0 / (i0 + i1)), i1);
+            }
+        }
+    }
+
+    return newFreqs;
 }
 
 void timed_fft(double complex* signal, int sample_rate, int samples, int epochs) {
@@ -262,12 +251,9 @@ void timed_fft(double complex* signal, int sample_rate, int samples, int epochs)
 }
 
 void graph_fft(double complex* signal, int sample_rate, int samples, char* filename) {
-    double* frequencies = gen_freqs(sample_rate, samples);
-    double complex* w = gen_w(samples);
     double complex* bins = malloc(sizeof(double complex) * samples);
-    double complex* scratch = malloc(sizeof(double complex) * samples);
-
-    arr(signal, bins, samples, 1, w, scratch);
+    double* frequencies = gen_freqs(sample_rate, samples);
+    fft(signal, bins, sample_rate, samples);
 
     FILE* fft_graph = fopen(filename, "w");
 
